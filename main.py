@@ -1,0 +1,147 @@
+import json
+import os
+from datetime import datetime
+from functools import wraps
+
+
+# Задание №1
+
+def logger_1(old_function):
+    @wraps(old_function)
+    def new_function(*args, **kwargs):
+        start = datetime.now()
+        result = old_function(*args, **kwargs)
+        with open("main.log", "a", encoding="utf-8") as f:
+            f.write(f'{start}, {old_function}, {args}, {kwargs}, {result}\n')
+        return result
+    return new_function
+
+
+def test_1():
+    path = 'main.log'
+    if os.path.exists(path):
+        os.remove(path)
+
+    @logger_1
+    def hello_world():
+        return 'Hello World'
+
+    @logger_1
+    def summator(a, b=0):
+        return a + b
+
+    @logger_1
+    def div(a, b):
+        return a / b
+
+    assert 'Hello World' == hello_world(), "Функция возвращает 'Hello World'"
+    result = summator(2, 2)
+    assert isinstance(result, int), 'Должно вернуться целое число'
+    assert result == 4, '2 + 2 = 4'
+    result = div(6, 2)
+    assert result == 3, '6 / 2 = 3'
+
+    assert os.path.exists(path), 'файл main.log должен существовать'
+
+    summator(4.3, b=2.2)
+    summator(a=0, b=0)
+
+    with open(path) as log_file:
+        log_file_content = log_file.read()
+
+    assert 'summator' in log_file_content, 'должно записаться имя функции'
+    for item in (4.3, 2.2, 6.5):
+        assert str(item) in log_file_content, f'{item} должен быть записан в файл'
+
+
+if __name__ == '__main__':
+    test_1()
+
+
+# Задание №2
+
+def logger(path):
+    @wraps(path)
+    def __logger(old_function):
+        @wraps(old_function)
+        def new_function(*args, **kwargs):
+            start = datetime.now()
+            result = old_function(*args, **kwargs)
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(f'{start}, {old_function}, {args}, {kwargs}, {result}\n')
+            return result
+        return new_function
+    return __logger
+
+
+def test_2():
+    paths = ('log_1.log', 'log_2.log', 'log_3.log')
+
+    for path in paths:
+        if os.path.exists(path):
+            os.remove(path)
+
+        @logger(path)
+        def hello_world():
+            return 'Hello World'
+
+        @logger(path)
+        def summator(a, b=0):
+            return a + b
+
+        @logger(path)
+        def div(a, b):
+            return a / b
+
+        assert 'Hello World' == hello_world(), "Функция возвращает 'Hello World'"
+        result = summator(2, 2)
+        assert isinstance(result, int), 'Должно вернуться целое число'
+        assert result == 4, '2 + 2 = 4'
+        result = div(6, 2)
+        assert result == 3, '6 / 2 = 3'
+        summator(4.3, b=2.2)
+
+    for path in paths:
+
+        assert os.path.exists(path), f'файл {path} должен существовать'
+
+        with open(path) as log_file:
+            log_file_content = log_file.read()
+
+        assert 'summator' in log_file_content, 'должно записаться имя функции'
+
+        for item in (4.3, 2.2, 6.5):
+            assert str(item) in log_file_content, f'{item} должен быть записан в файл'
+
+
+if __name__ == '__main__':
+    test_2()
+
+
+# Задание №3
+
+@logger_1
+def read_json(file_path, word_min_len=6, top_words_amt=10):
+    with open(r"newsafr.json", encoding="utf-8") as f:
+        json_data = json.load(f)
+
+    list_words = {}
+    needed_words = []
+
+    news_list = json_data["rss"]["channel"]["items"]
+    for news in news_list:
+        for word in news["description"].split():
+            if len(word) > word_min_len:
+                if word not in list_words:
+                    list_words[word] = 1
+                else:
+                    list_words[word] += 1
+    sorted_list_words = sorted(list_words.items(), key=lambda item: item[1], reverse=True)
+
+    for word in sorted_list_words[:top_words_amt]:
+        needed_words.append(word[0])
+    return needed_words
+
+
+if __name__ == '__main__':
+    read_json('newsafr.json')
